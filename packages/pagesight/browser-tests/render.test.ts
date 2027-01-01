@@ -1,5 +1,7 @@
 import { expect, test } from "bun:test";
 import { execute } from "../src/api/index.js";
+import { captureRendered, launchRenderer } from "../src/web/render-browser.js";
+import { startRenderNetwork } from "../src/web/render-network.js";
 
 const html = (title: string, body: string, extra = "") =>
   `<!doctype html><html><head><title>${title}</title><meta name="description" content="${title}"><link rel="canonical" href="/target">${extra}</head><body><h1>${title}</h1>${body}</body></html>`;
@@ -297,6 +299,28 @@ test("garbage collecting a closed browser does not disconnect the next one", asy
       expect(result.status).toBe("ok");
     }
   } finally {
+    await server.stop(true);
+  }
+}, 15000);
+
+test("a capture that runs out of time while Chromium opens the page settles and leaves the browser usable", async () => {
+  const server = start();
+  const network = await startRenderNetwork(server.url.href);
+  const browser = await launchRenderer(network.proxy);
+  try {
+    const options = {
+      url: new URL("target", server.url).href,
+      settleMs: 0,
+      timeoutMs: 10,
+      viewport: { width: 800, height: 600 },
+    };
+    const error = await captureRendered(browser, options, false).catch((e: unknown) => e);
+    expect(error).toMatchObject({ code: "render_timeout" });
+    const next = await captureRendered(browser, { ...options, timeoutMs: 5000 }, false);
+    expect(next.dom.titles).toEqual(["Target"]);
+  } finally {
+    await browser.close();
+    await network.close();
     await server.stop(true);
   }
 }, 15000);

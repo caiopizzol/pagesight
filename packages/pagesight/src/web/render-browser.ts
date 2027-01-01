@@ -1,4 +1,4 @@
-import { chromium, type Browser, type Page } from "playwright";
+import { chromium, type Browser, type BrowserContext, type Page } from "playwright";
 import { RequestError } from "../shared/http.js";
 import { extractSeo, type SeoDom } from "./render-dom.js";
 
@@ -75,19 +75,9 @@ function documentResponse(page: Page) {
 }
 export async function captureRendered(browser: Browser, options: RenderOptions, navigate: boolean) {
   const origin = new URL(options.url).origin;
-  const context = await browser.newContext({
-    viewport: options.viewport,
-    serviceWorkers: "block",
-    acceptDownloads: false,
-  });
-  let timedOut = false;
-  const deadline = setTimeout(() => {
-    timedOut = true;
-    void context.close().catch(() => {});
-  }, options.timeoutMs);
   let blockedRequests = 0;
   let requests = 0;
-  try {
+  const capture = async (context: BrowserContext) => {
     await context.routeWebSocket("**/*", async (socket) => {
       blockedRequests++;
       await socket.close();
@@ -174,17 +164,30 @@ export async function captureRendered(browser: Browser, options: RenderOptions, 
         ? null
         : ([...history.documents].reverse().find((d) => d.url === page.url().split("#")[0]) ?? null),
     };
+  };
+  // Closing a context does not settle a page that is still opening, so the deadline must settle the capture itself.
+  const { promise: expired, reject: expire } = Promise.withResolvers<never>();
+  const deadline = setTimeout(
+    () => expire(new RequestError("Browser capture exceeded its time budget.", null, "render_timeout")),
+    options.timeoutMs,
+  );
+  const opening = browser.newContext({
+    viewport: options.viewport,
+    serviceWorkers: "block",
+    acceptDownloads: false,
+  });
+  try {
+    return await Promise.race([opening.then(capture), expired]);
   } catch (error) {
     if (error instanceof RequestError) throw error;
     throw new RequestError(
-      timedOut
-        ? "Browser capture exceeded its time budget."
-        : "Browser navigation or capture failed; no rendered evidence was inferred.",
+      "Browser navigation or capture failed; no rendered evidence was inferred.",
       null,
-      timedOut ? "render_timeout" : "render_failed",
+      "render_failed",
     );
   } finally {
+    const closed = opening.then((context) => context.close());
+    await Promise.race([closed, expired]).catch(() => {});
     clearTimeout(deadline);
-    await context.close().catch(() => {});
   }
 }
