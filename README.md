@@ -19,7 +19,15 @@ bunx --bun pagesight page --url https://example.com
 bunx --bun pagesight robots --url https://example.com
 ```
 
-Search Console and GA4 need one sign-in: `bunx --bun pagesight login google`.
+Search Console and GA4 need one sign-in. Pagesight ships no OAuth client, so first set
+`PAGESIGHT_GOOGLE_CLIENT_ID` and `PAGESIGHT_GOOGLE_CLIENT_SECRET` from your own Google
+OAuth "Desktop app" client:
+
+```sh
+bunx --bun pagesight login google
+```
+
+See [Google credentials](packages/pagesight/docs/credentials.md) for other ways to connect.
 
 ## Development
 
