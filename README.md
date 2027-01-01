@@ -31,7 +31,7 @@ See [Google credentials](packages/pagesight/docs/credentials.md) for other ways 
 
 ## Development
 
-Use Bun 1.3.12 and Node 22.18 or later in the 22.x line. From the repository root:
+Use Bun 1.4.5 and Node 22.18 or later in the 22.x line. From the repository root:
 
 ```sh
 bun install --frozen-lockfile
