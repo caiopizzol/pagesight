@@ -9,7 +9,7 @@ const options = {
   viewport: { width: 800, height: 600 },
 };
 const pending = () => new Promise<never>(() => {});
-function stuckBrowser(overrides: { newContext?: () => Promise<never>; newPage?: () => Promise<never> }) {
+function stuckBrowser(overrides: { newContext?: () => Promise<unknown>; newPage?: () => Promise<never> }) {
   const calls = { close: 0 };
   const context = {
     routeWebSocket: async () => {},
@@ -42,4 +42,28 @@ test("a context that never closes does not hide the capture's own failure", asyn
   const error = await captureRendered(browser, options, false).catch((e: unknown) => e);
   expect(error).toMatchObject({ code: "render_failed" });
   expect(calls.close).toBe(1);
+}, 2000);
+
+test("a browser context that opens after the time budget is closed without starting a capture", async () => {
+  const late = Promise.withResolvers<unknown>();
+  const closed = Promise.withResolvers<void>();
+  const calls: string[] = [];
+  const record = (name: string) => async () => {
+    calls.push(name);
+  };
+  const { browser } = stuckBrowser({ newContext: () => late.promise });
+  const error = await captureRendered(browser, options, false).catch((e: unknown) => e);
+  expect(error).toMatchObject({ code: "render_timeout" });
+  late.resolve({
+    routeWebSocket: record("routeWebSocket"),
+    route: record("route"),
+    newPage: record("newPage"),
+    close: async () => {
+      calls.push("close");
+      closed.resolve();
+    },
+  });
+  await closed.promise;
+  await Bun.sleep(0);
+  expect(calls).toEqual(["close"]);
 }, 2000);

@@ -177,7 +177,8 @@ export async function captureRendered(browser: Browser, options: RenderOptions, 
     acceptDownloads: false,
   });
   try {
-    return await Promise.race([opening.then(capture), expired]);
+    const context = await Promise.race([opening, expired]);
+    return await Promise.race([capture(context), expired]);
   } catch (error) {
     if (error instanceof RequestError) throw error;
     throw new RequestError(

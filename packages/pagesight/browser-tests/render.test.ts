@@ -306,8 +306,9 @@ test("garbage collecting a closed browser does not disconnect the next one", asy
 test("a capture that runs out of time while Chromium opens the page settles and leaves the browser usable", async () => {
   const server = start();
   const network = await startRenderNetwork(server.url.href);
-  const browser = await launchRenderer(network.proxy);
+  let browser: Awaited<ReturnType<typeof launchRenderer>> | undefined;
   try {
+    browser = await launchRenderer(network.proxy);
     const options = {
       url: new URL("target", server.url).href,
       settleMs: 0,
@@ -319,7 +320,7 @@ test("a capture that runs out of time while Chromium opens the page settles and 
     const next = await captureRendered(browser, { ...options, timeoutMs: 5000 }, false);
     expect(next.dom.titles).toEqual(["Target"]);
   } finally {
-    await browser.close();
+    await browser?.close();
     await network.close();
     await server.stop(true);
   }
