@@ -5,6 +5,9 @@ It can also click one exact internal link in a separate fresh context and compar
 that result with the direct load. This is an observation at a specified capture
 point, not Google's renderer or proof of indexing.
 
+Use Bun 1.4 or later. Bun 1.3 can close the connection to Chromium when one process
+renders more than once, such as the MCP server, and the request then never finishes.
+
 Install Chromium once from the Pagesight installation directory:
 
 ```sh

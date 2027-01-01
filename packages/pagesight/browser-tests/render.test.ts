@@ -280,3 +280,23 @@ test("truncated HTTP bodies produce failed observations rather than equal metada
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }
 }, 5000);
+
+test("garbage collecting a closed browser does not disconnect the next one", async () => {
+  const server = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    fetch() {
+      // Bun 1.3 closes this browser's pipes when it collects the previous one (oven-sh/bun#47956).
+      Bun.gc(true);
+      return new Response(html("Target", ""), { headers: { "content-type": "text/html" } });
+    },
+  });
+  try {
+    for (let run = 0; run < 4; run++) {
+      const result = await execute({ operation: "page.verify", url: server.url.href, settleMs: 50, timeoutMs: 3000 });
+      expect(result.status).toBe("ok");
+    }
+  } finally {
+    await server.stop(true);
+  }
+}, 15000);

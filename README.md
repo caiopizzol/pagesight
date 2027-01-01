@@ -23,7 +23,7 @@ Search Console and GA4 need one sign-in: `bunx --bun pagesight login google`.
 
 ## Development
 
-Use Bun 1.3.12 and Node 22.18 or later in the 22.x line. From the repository root:
+Use Bun 1.4.5 and Node 22.18 or later in the 22.x line. From the repository root:
 
 ```sh
 bun install --frozen-lockfile
